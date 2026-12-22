@@ -13,29 +13,54 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - name: Extract project
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          unzip -q *.zip
-          echo "PROJECT_DIR=$PWD/FlashBomber" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v4
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE" -maxdepth 1 -name "*.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Android project ZIP not found"
+            exit 1
+          fi
+
+          unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE"
+
+          if [ ! -d "$GITHUB_WORKSPACE/FlashBomber" ]; then
+            echo "FlashBomber folder not found after extraction"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE/FlashBomber" >> "$GITHUB_ENV"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
 
-      - name: Install SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Build APK
         run: |
@@ -47,4 +72,5 @@ jobs:
         with:
           name: FLASH-BOMBER-APK
           path: FlashBomber/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
